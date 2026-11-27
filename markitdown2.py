@@ -1,4 +1,4 @@
-#!/mnt/2bd57298-3ee1-482c-ab57-91142fb6f2b4/llm/bin/python3
+#!/bin/python3
 import urllib.parse
 import json, sys, re
 from bs4 import BeautifulSoup, NavigableString, Tag, Comment
@@ -32,13 +32,6 @@ def inline_markdown(element):
 
     tag = element.name.lower()
 
-    if tag == "strong":
-        content = "".join(
-            inline_markdown(child)
-            for child in element.children
-        )
-        return f"**{content}**"
-
     if tag == "p":
         content = "".join(
             inline_markdown(child)
@@ -60,6 +53,16 @@ def inline_markdown(element):
 
         return f"\n{content}"
 
+    if tag == "strong":
+        content = "".join(
+            inline_markdown(child)
+            for child in element.children
+        )
+        text = content.rstrip()
+        return f"__{text}__{content[len(text):]}"
+
+
+#not used?
     if tag in ("em", "i"):
         content = "".join(
             inline_markdown(child)
@@ -105,12 +108,26 @@ def inline_markdown(element):
                 inline_markdown(child)
                 for child in element.children
             )
+
+#                and element.get("data-color") in {"success", "info", "warning", "danger", "discovery", "secondary"}
+#                and element.get("data-variant") in {"soft", "outline"}
+
             classes = element.get("class", [])
 
-            if "x1k4tb9n" in classes:
-                return f"*{content}*"
+            if (element.get("data-d-component") == "badge") and (
+                "--x-paddingBlockStart: 0px; --x-paddingBlockEnd: 0px;" in element.get("style", "")
+                ):
+                if "x1k4tb9n" in classes or "x-default-marker" in classes:
+                    content = f"*{content}*"
+                return f"{content}"
 
-            if "x-default-marker" in classes:
+            if ((element.get("data-d-component") == "badge") and (
+                    "--x-paddingBlockStart: 0px; --x-paddingBlockEnd: 0px;"
+                    in element.get("style", "")
+            )):
+                content = f"*{content}*"
+
+            if "x1k4tb9n" in classes:
                 return f"*{content}*"
 
 #           if "x1s688f" in classes:
@@ -524,7 +541,7 @@ def render_list(list_element, depth=0):
                 if ordered
                 else ["*", "+", "-"][depth % 3]
             )
-            indentation = "   " * depth
+            indentation = "    " * depth
 
             text = render_list_item_content(child)
             text_lines = text.splitlines()
@@ -624,14 +641,16 @@ def convert_headings(soup):
 
             text = inline_markdown(heading).strip()
 
-            parent = heading.find_parent("div")
-            if parent and (
-                parent.get("data-d-component") == "row"
-                and parent.get("data-d-direction") == "row"
-            ):
-                replacement = f"\n{'#' * level} {text} "
-            else:
-                replacement = f"\n{'#' * level} {text}\n"
+#            parent = heading.find_parent("div")
+#            if parent and (
+#                parent.get("data-d-component") == "row"
+#                and parent.get("data-d-direction") == "row"
+#            ):
+#                replacement = f"\n{'#' * level} {text} "
+#            else:
+#                replacement = f"\n{'#' * level} {text}"
+
+            replacement = f"\n{'#' * (level+1)} {text}\n"
 
             heading.replace_with(replacement)
 
@@ -980,16 +999,16 @@ PARSERS = [
     # Tables before generic text extraction.
     convert_tables,
 
-    # Lists recursively preserve <ul>/<ol> hierarchy and type.
-    convert_lists,
+    convert_horizontal_rules,
 
     # Code blocks must be converted before generic inline <code>.
     convert_code_blocks,
 
+    # Lists recursively preserve <ul>/<ol> hierarchy and type.
+    convert_lists,
+
     # Other block-level structures.
     convert_blockquotes,
-
-    convert_horizontal_rules,
 
     convert_ui_block,
 
